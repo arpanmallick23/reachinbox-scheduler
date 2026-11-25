@@ -27,8 +27,8 @@ app.use('/api', emailSearchRouter);
 
 let server: any = null;
 if (process.env.NODE_ENV !== 'test' && !process.env.VITEST && !process.env.TEST_MODE) {
-  server = app.listen(config.port, async () => {
-    console.log(`Backend server running on port ${config.port} in ${config.nodeEnv} mode`);
+  server = app.listen(config.port, '0.0.0.0', async () => {
+    console.log(`Backend server running on port ${config.port} (0.0.0.0) in ${config.nodeEnv} mode`);
     
     await elasticsearchService.initIndex();
     elasticsearchService.startRecoveryWorker();

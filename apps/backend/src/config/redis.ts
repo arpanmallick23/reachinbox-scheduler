@@ -2,10 +2,14 @@ import { Redis, RedisOptions } from 'ioredis';
 import { config } from '../config/env.js';
 
 export function getBaseRedisOptions(): RedisOptions {
+  const isUpstash = config.redis.host.includes('upstash.io');
+  const enableTls = isUpstash || process.env.REDIS_TLS === 'true';
+
   return {
     host: config.redis.host,
     port: config.redis.port,
     password: config.redis.password,
+    tls: enableTls ? {} : undefined,
     maxRetriesPerRequest: null,
     enableReadyCheck: false,
     connectTimeout: 10000,
