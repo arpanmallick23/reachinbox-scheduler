@@ -1,0 +1,19 @@
+{
+  "name": "reachinbox-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run --workspaces --if-present build",
+    "dev:backend": "npm run --workspace=@reachinbox/backend dev",
+    "dev:frontend": "npm run --workspace=@reachinbox/frontend dev",
+    "build:shared": "npm run --workspace=@reachinbox/shared build",
+    "lint": "npm run --workspaces --if-present lint"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}

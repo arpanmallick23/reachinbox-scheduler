@@ -1,0 +1,174 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum EmailStatus {
+  SCHEDULED
+  PROCESSING
+  SENT
+  FAILED
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+enum DeliveryAttemptStatus {
+  SUCCESS
+  RATE_LIMITED
+  FAILED
+}
+
+enum IndexingStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id                String             @id @default(uuid())
+  email             String             @unique
+  name              String?
+  role              Role               @default(USER)
+  googleId          String?            @unique
+  encryptedToken    String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  emailSenders      EmailSender[]
+  emailSchedules    EmailSchedule[]
+  slackIntegrations SlackIntegration[]
+}
+
+model EmailSender {
+  id             String          @id @default(uuid())
+  userId         String
+  email          String
+  name           String?
+  hourlyLimit    Int             @default(100)
+  minIntervalMs  Int             @default(2000)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailSchedules EmailSchedule[]
+
+  @@unique([userId, email])
+  @@index([email])
+}
+
+model EmailSchedule {
+  id                  String                 @id @default(uuid())
+  userId              String
+  senderId            String
+  subject             String
+  body                String
+  scheduledAt         DateTime
+  status              EmailStatus            @default(SCHEDULED)
+  version             Int                    @default(1)
+  processingStartedAt DateTime?
+  sentAt              DateTime?
+  failedAt            DateTime?
+  failureReason       String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  user                User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sender              EmailSender            @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  recipients          EmailRecipient[]
+  deliveryAttempts    EmailDeliveryAttempt[]
+
+  @@index([status, scheduledAt])
+  @@index([userId])
+  @@index([senderId])
+}
+
+model EmailRecipient {
+  id              String        @id @default(uuid())
+  emailScheduleId String
+  email           String
+  name            String?
+  createdAt       DateTime      @default(now())
+
+  schedule        EmailSchedule @relation(fields: [emailScheduleId], references: [id], onDelete: Cascade)
+
+  @@index([emailScheduleId])
+  @@index([email])
+}
+
+model OutboxEvent {
+  id          String       @id @default(uuid())
+  aggregateId String
+  eventType   String
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  lastError   String?
+  createdAt   DateTime     @default(now())
+  publishedAt DateTime?
+
+  @@index([status, createdAt])
+  @@index([aggregateId])
+}
+
+model IndexingEvent {
+  id          String         @id @default(uuid())
+  scheduleId  String         @unique
+  payload     Json
+  status      IndexingStatus @default(PENDING)
+  attempts    Int            @default(0)
+  nextRetryAt DateTime       @default(now())
+  lastError   String?
+  createdAt   DateTime       @default(now())
+  completedAt DateTime?
+
+  @@index([status, nextRetryAt])
+  @@index([scheduleId])
+}
+
+model SlackIntegration {
+  id            String   @id @default(uuid())
+  userId        String
+  teamId        String
+  teamName      String?
+  channelId     String?
+  channelName   String?
+  encryptedBotToken String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, teamId])
+  @@index([userId])
+}
+
+model EmailDeliveryAttempt {
+  id              String                @id @default(uuid())
+  emailScheduleId String
+  attemptNumber   Int
+  status          DeliveryAttemptStatus
+  etherealMessageId String?
+  previewUrl      String?
+  errorDetails    String?
+  durationMs      Int?
+  createdAt       DateTime              @default(now())
+
+  schedule        EmailSchedule         @relation(fields: [emailScheduleId], references: [id], onDelete: Cascade)
+
+  @@unique([emailScheduleId, attemptNumber])
+  @@index([emailScheduleId])
+  @@index([status])
+}
